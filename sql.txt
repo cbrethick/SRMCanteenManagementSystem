@@ -1,0 +1,146 @@
+mysql -u root -p
+SHOW DATABASES;
+CREATE DATABASE srm_canteen;
+USE srm_canteen;
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(100) NOT NULL,
+    email VARCHAR(100),
+    is_admin BOOLEAN DEFAULT FALSE
+);
+
+-- Food items table
+CREATE TABLE food_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    category VARCHAR(50) NOT NULL,
+    image_url VARCHAR(255)
+);
+
+-- Orders table
+CREATE TABLE orders (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    total DECIMAL(10,2) NOT NULL,
+    order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    prep_time INT,
+    status VARCHAR(20) DEFAULT 'Preparing',
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+
+-- Order items table
+CREATE TABLE order_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    order_id INT NOT NULL,
+    food_item_id INT NOT NULL,
+    quantity INT NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    FOREIGN KEY (order_id) REFERENCES orders(id),
+    FOREIGN KEY (food_item_id) REFERENCES food_items(id)
+);
+
+-- Insert admin user
+INSERT INTO users (username, password, is_admin) VALUES
+('admin', 'admin123', TRUE);
+
+-- Insert South Indian food items
+INSERT INTO food_items (name, price, category, image_url) VALUES
+('Masala Dosa', 80, 'South Indian', 'https://vismaifood.com/storage/app/uploads/public/8b4/19e/427/thumb__1200_0_0_0_auto.jpg'),
+('Idli Sambar', 60, 'South Indian', 'https://www.awesomecuisine.com/wp-content/uploads/2008/02/idli_sambar.jpg'),
+('Vada', 40, 'South Indian', 'https://manjulaskitchen.com/wp-content/uploads/masala_vada.jpg'),
+('Uttapam', 70, 'South Indian', 'https://shop.sankalpfoods.com/wp-content/uploads/2020/09/uttapam-mix_product.jpg'),
+('Pongal', 65, 'South Indian', 'https://rakskitchen.net/wp-content/uploads/2012/10/sakkarai-pongal-feat.jpg'),
+('Rava Upma', 55, 'South Indian', 'https://rakskitchen.net/wp-content/uploads/2013/02/upma-recipe-feat.jpg'),
+('Mysore Bonda', 50, 'South Indian', 'https://kalimirchbysmita.com/wp-content/uploads/2016/07/Mysore-Bonda-02-1024x730.jpg'),
+('Medu Vada', 45, 'South Indian', 'https://vaya.in/recipes/wp-content/uploads/2018/02/dreamstime_xs_44383666.jpg'),
+('Ven Pongal', 75, 'South Indian', 'https://www.flavourstreat.com/wp-content/uploads/2022/12/ven-pongal-recipe-instant-pot.jpg'),
+('Appam', 60, 'South Indian', 'https://araasfoods.com/wp-content/uploads/2025/07/df2a503004.webp'),
+
+-- North Indian food items
+('Butter Chicken', 180, 'North Indian', 'https://www.indianhealthyrecipes.com/wp-content/uploads/2023/04/butter-chicken-recipe.jpg'),
+('Paneer Tikka', 160, 'North Indian', 'https://sharethespice.com/wp-content/uploads/2024/02/Paneer-Tikka-Featured.jpg'),
+('Dal Makhani', 120, 'North Indian', 'https://www.funfoodfrolic.com/wp-content/uploads/2023/04/Dal-Makhani-Blog.jpg'),
+('Chole Bhature', 100, 'North Indian', 'https://lalaji.com.au/wp-content/uploads/2025/01/Chole-Bhature.webp'),
+('Aloo Paratha', 70, 'North Indian', 'https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/Aloo_Paratha_also_known_as_Batatay_Jo_Phulko.jpg/1200px-Aloo_Paratha_also_known_as_Batatay_Jo_Phulko.jpg'),
+('Palak Paneer', 150, 'North Indian', 'https://static.toiimg.com/photo/53093667.cms'),
+('Malai Kofta', 160, 'North Indian', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRsT8TUD-NzEQeESGXCTvbEFMbcMp-heDW-Kw&s'),
+('Rajma Chawal', 110, 'North Indian', 'https://www.secondrecipe.com/wp-content/uploads/2017/08/rajma-chawal-1-500x375.jpg'),
+('Kadai Chicken', 190, 'North Indian', 'https://myfoodstory.com/wp-content/uploads/2021/09/kadai-chicken-1.jpg'),
+('Matar Paneer', 140, 'North Indian', 'https://www.indianhealthyrecipes.com/wp-content/uploads/2021/03/matar-paneer.jpg'),
+
+-- Chinese food items
+('Veg Fried Rice', 120, 'Chinese', 'https://salasdaily.com/cdn/shop/products/VegFriedRice.jpg?v=1637640487'),
+('Chicken Manchurian', 160, 'Chinese', 'https://www.kannammacooks.com/wp-content/uploads/chicken-manchurian-recipe-dry-restaurant-style-1.jpg'),
+('Veg Noodles', 110, 'Chinese', 'https://www.whiskaffair.com/wp-content/uploads/2020/10/Veg-Hakka-Noodles-2-3.jpg'),
+('Schezwan Chicken', 180, 'Chinese', 'https://www.yummytummyaarthi.com/wp-content/uploads/2013/11/schezwan-chicken-1-500x427.jpg'),
+('Gobi Manchurian', 130, 'Chinese', 'https://images.immediate.co.uk/production/volatile/sites/30/2024/09/GobiManchurian-ad8498d.jpg'),
+('Chilli Paneer', 150, 'Chinese', 'https://instamart-media-assets.swiggy.com/swiggy/image/upload/fl_lossy,f_auto,q_auto,h_960,w_960//InstamartAssets/chilli_paneer.webp?updatedAt=1727161410434'),
+('Egg Fried Rice', 130, 'Chinese', 'https://www.seriouseats.com/thmb/BJjCEDw9OZe95hpZxmNcD3rJnHo=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/20230529-SEA-EggFriedRice-AmandaSuarez-hero-c8d95fbf69314b318bc279159f582882.jpg'),
+('Veg Spring Roll', 90, 'Chinese', 'https://www.cubesnjuliennes.com/wp-content/uploads/2021/01/Spring-Roll-Recipe.jpg'),
+('Chicken Noodles', 140, 'Chinese', 'https://www.cubesnjuliennes.com/wp-content/uploads/2020/06/Spicy-Chicken-Hakka-Noodles-Recipe.jpg'),
+('Sweet and Sour Veg', 120, 'Chinese', 'https://supperinthesuburbs.com/wp-content/uploads/2021/03/20210313131024_IMG_8345-01.jpeg'),
+
+-- Snacks
+('Vada Pav', 30, 'Snacks', 'https://www.cookwithmanali.com/wp-content/uploads/2018/04/Vada-Pav-500x500.jpg'),
+('Samosa', 20, 'Snacks', 'https://static.toiimg.com/thumb/61050397.cms?imgsize=246859&width=800&height=800'),
+('Pani Puri', 40, 'Snacks', 'https://www.awesomecuisine.com/wp-content/uploads/2007/11/Pani-Puri.jpg'),
+('Bhel Puri', 50, 'Snacks', 'https://upload.wikimedia.org/wikipedia/commons/2/20/Indian_cuisine-Chaat-Bhelpuri-03.jpg'),
+('Dabeli', 35, 'Snacks', 'https://www.indianhealthyrecipes.com/wp-content/uploads/2024/09/dabeli-recipe.jpg'),
+('Kachori', 25, 'Snacks', 'https://www.funfoodfrolic.com/wp-content/uploads/2022/03/Kachori-Blog.jpg'),
+('Aloo Tikki', 40, 'Snacks', 'https://sinfullyspicy.com/wp-content/uploads/2023/03/1-1.jpg'),
+('Dhokla', 45, 'Snacks', 'https://rakskitchen.net/wp-content/uploads/2011/09/khaman-besan.jpg'),
+('Pakora', 30, 'Snacks', 'https://static01.nyt.com/images/2024/07/25/multimedia/ND-Pakorarex-clfq/ND-Pakorarex-clfq-googleFourByThree.jpg'),
+('Bread Pakora', 35, 'Snacks', 'https://www.secondrecipe.com/wp-content/uploads/2021/09/break-pakoda-air-fryer.jpg'),
+
+-- Desserts
+('Gulab Jamun', 50, 'Desserts', 'https://i0.wp.com/www.chitrasfoodbook.com/wp-content/uploads/2016/10/gulab-jamun-using-mix.jpg?w=1200&ssl=1'),
+('Rasgulla', 45, 'Desserts', 'https://prashantcorner.com/cdn/shop/products/RASGULLA_2457ea2c-400a-4130-b540-b77966e63d07.jpg?v=1673073151&width=1946'),
+('Kheer', 60, 'Desserts', 'https://www.sharmispassions.com/wp-content/uploads/2015/06/seviyan-kheer5.jpg'),
+('Jalebi', 40, 'Desserts', 'https://s3-ap-south-1.amazonaws.com/betterbutterbucket-silver/shubhi-mishra20171004002157988.jpeg'),
+('Kulfi', 55, 'Desserts', 'https://static.toiimg.com/thumb/84786580.cms?width=1200&height=900'),
+
+-- Beverages
+('Tea', 20, 'Beverages', 'https://www.sharmispassions.com/wp-content/uploads/2012/12/cardamom-tea4.jpg'),
+('Coffee', 30, 'Beverages', 'https://media-cldnry.s-nbcnews.com/image/upload/t_fit-1500w,f_auto,q_auto:best/newscms/2019_33/2203981/171026-better-coffee-boost-se-329p.jpg'),
+('Masala Chai', 25, 'Beverages', 'https://www.thespicehouse.com/cdn/shop/articles/Chai_Masala_Tea_1200x1200.jpg?v=1606936195'),
+('Cold Coffee', 50, 'Beverages', 'https://deliciousmadeeasy.com/wp-content/uploads/2018/04/chocoholic-cold-brew-coffee-1-of-1-7-scaled.jpg'),
+('Mango Lassi', 60, 'Beverages', 'https://aroundtheyum.com/wp-content/uploads/2024/09/mango-lassi-recipe.jpg'),
+
+-- Juices
+('Orange Juice', 40, 'Juices', 'https://saberhealth.com/wp-content/uploads/2024/09/orange-juice.jpg'),
+('Apple Juice', 45, 'Juices', 'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/02/apple-juice-recipe-500x500.jpg'),
+('Pineapple Juice', 50, 'Juices', 'https://5.imimg.com/data5/LT/XB/MY-28787720/pineapple-drink-500x500.jpg'),
+('Watermelon Juice', 40, 'Juices', 'https://www.rebootwithjoe.com/wp-content/uploads/2012/05/watermelon-pineapple-juice.jpg'),
+('Grape Juice', 45, 'Juices', 'https://www.alphafoodie.com/wp-content/uploads/2022/03/How-to-Make-Grape-Juice-Square.jpeg'),
+('Pomegranate Juice', 60, 'Juices', 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiHkWRTP4u2SNZdjYDxoIBMrV77dwFhX57Pw&s'),
+('Mango Juice', 55, 'Juices', 'https://vaya.in/recipes/wp-content/uploads/2018/02/mango-frooti.jpg'),
+('Lemon Juice', 30, 'Juices', 'https://m.media-amazon.com/images/I/61EOq8-7UhL._UF350,350_QL80_.jpg'),
+('Carrot Juice', 40, 'Juices', 'https://healthytasteoflife.com/wp-content/uploads/2021/09/carrot-juice-recipe-blender-or-juicer-simple-500x500.jpg'),
+('Mixed Fruit Juice', 55, 'Juices', 'https://cdn.cdnparenting.com/articles/2020/02/03114800/MIX-FRUIT-JUICE-RECIPE.jpg'),
+('Strawberry Juice', 60, 'Juices', 'https://www.mygingergarlickitchen.com/wp-content/rich-markup-images/1x1/1x1-strawberry-juice.jpg'),
+('Kiwi Juice', 65, 'Juices', 'https://static.toiimg.com/thumb/imgsize-23456,msid-117039084,width-600,resizemode-4/117039084.jpg'),
+('Papaya Juice', 45, 'Juices', 'https://loveonetoday.com/wp-content/uploads/Love-One-Today-avocado-recipes-Featured-Papaya-Avocado-Smoothie.jpg'),
+('Guava Juice', 40, 'Juices', 'https://truefoodfact.com/wp-content/uploads/2020/10/Guava-Juice-e1604059307440.jpg'),
+('Cucumber Juice', 35, 'Juices', 'https://www.allrecipes.com/thmb/vUpsMhQ_EA5qXy6AmXAgDyI4PMU=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/197751_RefreshingCucumberLemonade_ddmfs_3x4_3673-cf60e5dcd1db4d149ec5e0c34569f690.jpg'),
+('Beetroot Juice', 45, 'Juices', 'https://static.toiimg.com/thumb/msid-121509202,width-1280,height-720,resizemode-4/121509202.jpg'),
+('Coconut Water', 30, 'Juices', 'https://www.hkvitals.com/blog/wp-content/uploads/2025/05/tender-coconut-water-benefits.jpg'),
+('Sugarcane Juice', 25, 'Juices', 'https://www.awesomecuisine.com/wp-content/uploads/2018/06/sugar_cane_juice.jpg'),
+('Mosambi Juice', 40, 'Juices', 'https://www.irastoworldhealth.com/wp-content/uploads/2024/02/mosambi-juice.webp'),
+('Chikoo Juice', 45, 'Juices', 'https://i.ytimg.com/vi/a51iyyW9240/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLDtaGJ2EMk_AlQ26X7B2VlE0OzxPg'),
+
+-- Continental
+('Grilled Chicken Sandwich', 120, 'Continental', 'https://www.licious.in/blog/wp-content/uploads/2020/12/Grilled-Chicken-Sandwich.jpg'),
+('Vegetable Pasta', 140, 'Continental', 'https://iheartvegetables.com/wp-content/uploads/2023/08/15-Minute-Vegetable-Pasta-5-of-8.jpg'),
+('Cheese Pizza', 180, 'Continental', 'https://hips.hearstapps.com/hmg-prod/images/classic-cheese-pizza-recipe-2-64429a0cb408b.jpg?crop=0.502xw:1.00xh;0.165xw,0&resize=1200:*'),
+('Vegetable Burger', 100, 'Continental', 'https://images.slurrp.com/prod/recipe_images/transcribe/snack/Vegetable-Burger.webp'),
+('French Fries', 80, 'Continental', 'https://images.themodernproper.com/production/posts/2022/Homemade-French-Fries_8.jpg?w=1200&h=1200&q=60&fm=jpg&fit=crop&dm=1662474181&s=15046582e76b761a200998df2dcad0fd'),
+
+-- Salads
+('Greek Salad', 110, 'Salads', 'https://www.simplyrecipes.com/thmb/0NrKQlJ691l6L9tZXpL06uOuWis=/1500x0/filters:no_upscale():max_bytes(150000):strip_icc()/Simply-Recipes-Easy-Greek-Salad-LEAD-2-4601eff771fd4de38f9722e8cafc897a.jpg'),
+('Caesar Salad', 130, 'Salads', 'https://cdn.loveandlemons.com/wp-content/uploads/2024/12/caesar-salad.jpg'),
+('Fruit Salad', 90, 'Salads', 'https://www.modernhoney.com/wp-content/uploads/2023/05/Fruit-Salad-10.jpg'),
+('Sprouts Salad', 70, 'Salads', 'https://www.indianhealthyrecipes.com/wp-content/uploads/2022/04/sprouts-salad-recipe.jpg'),
+('Cucumber Tomato Salad', 60, 'Salads', 'https://theblondcook.com/wp-content/uploads/2023/03/cucumber-tomato-salad-4-2.jpg');
+

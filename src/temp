@@ -1,0 +1,738 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.io.File;
+
+public class SRMCanteenSystem extends JFrame {
+    // Database connection details
+    private static final String DB_URL = "jdbc:mysql://localhost:3306/srm_canteen";
+    private static final String DB_USER = "root";
+    private static final String DB_PASSWORD = "Rcb@2007";
+
+    // Image directory path (update to your machine)
+    private static final String IMAGE_DIR = "/Users/rethickcb/IdeaProjects/SRM Canteen Management System/images/";
+
+    // UI Components
+    private JTabbedPane tabbedPane;
+    private JPanel homePanel, menuPanel, orderPanel, ordersPanel, contactPanel;
+    private JButton loginButton, profileButton, cartButton;
+
+    // Data structures
+    private List<FoodItem> foodItems = new ArrayList<>();
+    private Map<Integer, Integer> cart = new HashMap<>();
+    private List<Order> orders = new ArrayList<>();
+
+    // User info
+    private boolean isLoggedIn = false;
+    private boolean isAdmin = false;
+    private String currentUser = null;
+    private int currentUserId = -1;
+
+    public SRMCanteenSystem() {
+        initializeDatabase();
+        loadFoodItems();
+        initializeUI();
+    }
+
+    private void initializeDatabase() {
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD)) {
+            Statement stmt = conn.createStatement();
+
+            stmt.execute("CREATE TABLE IF NOT EXISTS users (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "username VARCHAR(50) UNIQUE NOT NULL, " +
+                    "password VARCHAR(100) NOT NULL, " +
+                    "email VARCHAR(100), " +
+                    "is_admin BOOLEAN DEFAULT FALSE)");
+
+            stmt.execute("CREATE TABLE IF NOT EXISTS food_items (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "name VARCHAR(100) NOT NULL, " +
+                    "price DECIMAL(10,2) NOT NULL, " +
+                    "category VARCHAR(50) NOT NULL, " +
+                    "image_url VARCHAR(255))");
+
+            stmt.execute("CREATE TABLE IF NOT EXISTS orders (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "user_id INT NOT NULL, " +
+                    "total DECIMAL(10,2) NOT NULL, " +
+                    "order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP, " +
+                    "prep_time INT, " +
+                    "status VARCHAR(20) DEFAULT 'Preparing', " +
+                    "FOREIGN KEY (user_id) REFERENCES users(id))");
+
+            stmt.execute("CREATE TABLE IF NOT EXISTS order_items (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY, " +
+                    "order_id INT NOT NULL, " +
+                    "food_item_id INT NOT NULL, " +
+                    "quantity INT NOT NULL, " +
+                    "price DECIMAL(10,2) NOT NULL, " +
+                    "FOREIGN KEY (order_id) REFERENCES orders(id), " +
+                    "FOREIGN KEY (food_item_id) REFERENCES food_items(id))");
+
+            ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM users WHERE username = 'admin'");
+            rs.next();
+            if (rs.getInt(1) == 0) {
+                stmt.execute("INSERT INTO users (username, password, is_admin) VALUES ('admin', 'admin123', TRUE)");
+            }
+
+            rs = stmt.executeQuery("SELECT COUNT(*) FROM food_items");
+            rs.next();
+            if (rs.getInt(1) == 0) {
+                insertSampleFoodItems(stmt);
+            }
+
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Database error: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void insertSampleFoodItems(Statement stmt) throws SQLException {
+        String[] items = {
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Masala Dosa', 80, 'South Indian', 'dosa.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Idli Sambar', 60, 'South Indian', 'idli.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Butter Chicken', 180, 'North Indian', 'butter_chicken.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Paneer Tikka', 160, 'North Indian', 'paneer_tikka.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Veg Fried Rice', 120, 'Chinese', 'fried_rice.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Gulab Jamun', 50, 'Desserts', 'gulab_jamun.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Tea', 20, 'Beverages', 'tea.jpg')",
+                "INSERT INTO food_items (name, price, category, image_url) VALUES ('Orange Juice', 40, 'Juices', 'orange_juice.jpg')"
+        };
+        for (String sql : items) {
+            stmt.execute(sql);
+        }
+    }
+
+    private void loadFoodItems() {
+        foodItems.clear();
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT * FROM food_items")) {
+            while (rs.next()) {
+                FoodItem item = new FoodItem(
+                        rs.getInt("id"),
+                        rs.getString("name"),
+                        rs.getDouble("price"),
+                        rs.getString("category"),
+                        rs.getString("image_url")
+                );
+                foodItems.add(item);
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Error loading food items: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void initializeUI() {
+        setTitle("SRM Kattankulathur Canteen");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(1000, 700);
+        setLocationRelativeTo(null);
+
+        JPanel headerPanel = new JPanel(new BorderLayout());
+        headerPanel.setBackground(new Color(34, 139, 34));
+        headerPanel.setPreferredSize(new Dimension(getWidth(), 60));
+
+        JLabel titleLabel = new JLabel("SRM Kattankulathur Canteen");
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        titleLabel.setForeground(Color.WHITE);
+        titleLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttonPanel.setOpaque(false);
+
+        loginButton = new JButton("Login");
+        loginButton.addActionListener(e -> showLoginDialog());
+
+        profileButton = new JButton("Profile");
+        profileButton.addActionListener(e -> showProfileDialog());
+        profileButton.setVisible(false);
+
+        cartButton = new JButton("Cart (0)");
+        cartButton.addActionListener(e -> showCartDialog());
+
+        buttonPanel.add(loginButton);
+        buttonPanel.add(profileButton);
+        buttonPanel.add(cartButton);
+
+        headerPanel.add(titleLabel, BorderLayout.CENTER);
+        headerPanel.add(buttonPanel, BorderLayout.EAST);
+
+        tabbedPane = new JTabbedPane();
+        homePanel = createHomePanel();
+        menuPanel = createMenuPanel();
+        orderPanel = createOrderPanel();
+        ordersPanel = createOrdersPanel();
+        contactPanel = createContactPanel();
+
+        tabbedPane.addTab("Home", homePanel);
+        tabbedPane.addTab("Menu", menuPanel);
+        tabbedPane.addTab("Order Now", orderPanel);
+        tabbedPane.addTab("Your Orders", ordersPanel);
+        tabbedPane.addTab("Contact", contactPanel);
+
+        setLayout(new BorderLayout());
+        add(headerPanel, BorderLayout.NORTH);
+        add(tabbedPane, BorderLayout.CENTER);
+        setVisible(true);
+    }
+
+    private JPanel createHomePanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JLabel welcomeLabel = new JLabel("Welcome to SRM Kattankulathur Canteen", SwingConstants.CENTER);
+        welcomeLabel.setFont(new Font("Arial", Font.BOLD, 28));
+        welcomeLabel.setForeground(new Color(34, 139, 34));
+        welcomeLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
+
+        JTextArea infoArea = new JTextArea();
+        infoArea.setText("SRM Canteen offers a wide variety of delicious and hygienic food options.\n\n" +
+                "• South Indian Specialties\n" +
+                "• North Indian Cuisine\n" +
+                "• Chinese Food\n" +
+                "• Fresh Juices and Beverages\n" +
+                "• Desserts and Snacks\n\n" +
+                "We ensure quality food at affordable prices for all SRM students and staff.");
+        infoArea.setFont(new Font("Arial", Font.PLAIN, 16));
+        infoArea.setEditable(false);
+        infoArea.setBackground(panel.getBackground());
+        infoArea.setBorder(BorderFactory.createEmptyBorder(0, 50, 0, 50));
+
+        panel.add(welcomeLabel, BorderLayout.NORTH);
+        panel.add(infoArea, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPanel createMenuPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JLabel titleLabel = new JLabel("Our Menu", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+
+        JPanel menuGrid = new JPanel(new GridLayout(0, 2, 10, 10));
+        menuGrid.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        menuGrid.setBackground(Color.WHITE);
+
+        for (FoodItem item : foodItems) {
+            menuGrid.add(createFoodItemPanel(item, false));
+        }
+
+        JScrollPane scrollPane = new JScrollPane(menuGrid);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPanel createOrderPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JLabel titleLabel = new JLabel("Order Food", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+
+        JPanel foodGrid = new JPanel(new GridLayout(0, 2, 10, 10));
+        foodGrid.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        foodGrid.setBackground(Color.WHITE);
+
+        for (FoodItem item : foodItems) {
+            foodGrid.add(createFoodItemPanel(item, true));
+        }
+
+        JScrollPane scrollPane = new JScrollPane(foodGrid);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPanel createOrdersPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JLabel titleLabel = new JLabel("Your Orders", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
+
+        JPanel ordersPanel = new JPanel();
+        ordersPanel.setLayout(new BoxLayout(ordersPanel, BoxLayout.Y_AXIS));
+        ordersPanel.setBackground(Color.WHITE);
+
+        loadUserOrders();
+        for (Order order : orders) {
+            ordersPanel.add(createOrderPanel(order));
+        }
+
+        JScrollPane scrollPane = new JScrollPane(ordersPanel);
+        scrollPane.setBorder(BorderFactory.createEmptyBorder());
+
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(scrollPane, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPanel createContactPanel() {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBackground(Color.WHITE);
+
+        JLabel titleLabel = new JLabel("Contact Us", SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
+        titleLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
+
+        JPanel contactInfo = new JPanel(new GridLayout(4, 1, 10, 10));
+        contactInfo.setBorder(BorderFactory.createEmptyBorder(50, 100, 50, 100));
+        contactInfo.setBackground(Color.WHITE);
+
+        JLabel address = new JLabel("📍 Location: SRM Kattankulathur Campus, Building 12", SwingConstants.CENTER);
+        JLabel phone = new JLabel("📞 Phone: +91 9876543210", SwingConstants.CENTER);
+        JLabel email = new JLabel("📧 Email: srmcanteen@srm.edu.in", SwingConstants.CENTER);
+        JLabel hours = new JLabel("⏰ Hours: 8:00 AM - 8:00 PM (Mon-Sat)", SwingConstants.CENTER);
+
+        address.setFont(new Font("Arial", Font.PLAIN, 16));
+        phone.setFont(new Font("Arial", Font.PLAIN, 16));
+        email.setFont(new Font("Arial", Font.PLAIN, 16));
+        hours.setFont(new Font("Arial", Font.PLAIN, 16));
+
+        contactInfo.add(address);
+        contactInfo.add(phone);
+        contactInfo.add(email);
+        contactInfo.add(hours);
+
+        panel.add(titleLabel, BorderLayout.NORTH);
+        panel.add(contactInfo, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private JPanel createFoodItemPanel(FoodItem item, boolean showAddButton) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createLineBorder(Color.LIGHT_GRAY));
+        panel.setBackground(Color.WHITE);
+
+        JLabel imageLabel;
+        File imgFile = new File(IMAGE_DIR + item.getImageUrl());
+        if (imgFile.exists()) {
+            ImageIcon icon = new ImageIcon(imgFile.getAbsolutePath());
+            Image scaled = icon.getImage().getScaledInstance(150, 100, Image.SCALE_SMOOTH);
+            imageLabel = new JLabel(new ImageIcon(scaled));
+        } else {
+            imageLabel = new JLabel("No Image", SwingConstants.CENTER);
+            imageLabel.setOpaque(true);
+            imageLabel.setBackground(Color.LIGHT_GRAY);
+        }
+        imageLabel.setPreferredSize(new Dimension(150, 100));
+
+        JPanel detailsPanel = new JPanel(new BorderLayout());
+        detailsPanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
+
+        JLabel nameLabel = new JLabel(item.getName());
+        nameLabel.setFont(new Font("Arial", Font.BOLD, 14));
+        JLabel categoryLabel = new JLabel(item.getCategory());
+        categoryLabel.setForeground(Color.GRAY);
+        JLabel priceLabel = new JLabel("₹" + item.getPrice());
+        priceLabel.setForeground(Color.BLUE);
+        priceLabel.setFont(new Font("Arial", Font.BOLD, 16));
+
+        JPanel southPanel = new JPanel(new BorderLayout());
+        southPanel.add(priceLabel, BorderLayout.CENTER);
+
+        if (showAddButton) {
+            JButton addButton = new JButton("Add to Cart");
+            addButton.addActionListener(e -> addToCart(item.getId()));
+            southPanel.add(addButton, BorderLayout.EAST);
+        }
+
+        detailsPanel.add(nameLabel, BorderLayout.NORTH);
+        detailsPanel.add(categoryLabel, BorderLayout.CENTER);
+        detailsPanel.add(southPanel, BorderLayout.SOUTH);
+
+        panel.add(imageLabel, BorderLayout.CENTER);
+        panel.add(detailsPanel, BorderLayout.SOUTH);
+
+        return panel;
+    }
+
+    private JPanel createOrderPanel(Order order) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(Color.LIGHT_GRAY),
+                BorderFactory.createEmptyBorder(10, 10, 10, 10)
+        ));
+        panel.setBackground(Color.WHITE);
+
+        JLabel orderLabel = new JLabel("Order #" + order.getId() + " - ₹" + order.getTotal());
+        orderLabel.setFont(new Font("Arial", Font.BOLD, 16));
+
+        JLabel detailsLabel = new JLabel("Date: " + order.getDate() + " | Status: " + order.getStatus());
+        detailsLabel.setForeground(Color.GRAY);
+
+        JPanel infoPanel = new JPanel(new BorderLayout());
+        infoPanel.add(orderLabel, BorderLayout.NORTH);
+        infoPanel.add(detailsLabel, BorderLayout.SOUTH);
+
+        panel.add(infoPanel, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    private void showLoginDialog() {
+        JDialog loginDialog = new JDialog(this, "Login", true);
+        loginDialog.setSize(300, 200);
+        loginDialog.setLayout(new GridLayout(4, 2, 10, 10));
+        loginDialog.setLocationRelativeTo(this);
+
+        JLabel userLabel = new JLabel("Username:");
+        JTextField userField = new JTextField();
+        JLabel passLabel = new JLabel("Password:");
+        JPasswordField passField = new JPasswordField();
+        JButton loginBtn = new JButton("Login");
+        JButton registerBtn = new JButton("Register");
+        JButton cancelBtn = new JButton("Cancel");
+
+        loginDialog.add(userLabel);
+        loginDialog.add(userField);
+        loginDialog.add(passLabel);
+        loginDialog.add(passField);
+        loginDialog.add(loginBtn);
+        loginDialog.add(registerBtn);
+        loginDialog.add(new JLabel());
+        loginDialog.add(cancelBtn);
+
+        loginBtn.addActionListener(e -> {
+            String username = userField.getText();
+            String password = new String(passField.getPassword());
+
+            if (authenticateUser(username, password)) {
+                isLoggedIn = true;
+                currentUser = username;
+                loginButton.setText("Logout");
+                profileButton.setVisible(true);
+                loginDialog.dispose();
+                JOptionPane.showMessageDialog(this, "Login successful!");
+            } else {
+                JOptionPane.showMessageDialog(loginDialog, "Invalid credentials!");
+            }
+        });
+
+        registerBtn.addActionListener(e -> showRegistrationDialog(loginDialog));
+        cancelBtn.addActionListener(e -> loginDialog.dispose());
+
+        loginDialog.setVisible(true);
+    }
+
+    private void showRegistrationDialog(JDialog parent) {
+        JDialog registerDialog = new JDialog(parent, "Register", true);
+        registerDialog.setSize(350, 250);
+        registerDialog.setLayout(new GridLayout(5, 2, 10, 10));
+        registerDialog.setLocationRelativeTo(parent);
+
+        JLabel userLabel = new JLabel("Username:");
+        JTextField userField = new JTextField();
+        JLabel passLabel = new JLabel("Password:");
+        JPasswordField passField = new JPasswordField();
+        JLabel emailLabel = new JLabel("Email:");
+        JTextField emailField = new JTextField();
+        JButton registerBtn = new JButton("Register");
+        JButton cancelBtn = new JButton("Cancel");
+
+        registerDialog.add(userLabel);
+        registerDialog.add(userField);
+        registerDialog.add(passLabel);
+        registerDialog.add(passField);
+        registerDialog.add(emailLabel);
+        registerDialog.add(emailField);
+        registerDialog.add(registerBtn);
+        registerDialog.add(cancelBtn);
+        registerDialog.add(new JLabel());
+        registerDialog.add(new JLabel());
+
+        registerBtn.addActionListener(e -> {
+            String username = userField.getText();
+            String password = new String(passField.getPassword());
+            String email = emailField.getText();
+
+            if (registerUser(username, password, email)) {
+                JOptionPane.showMessageDialog(registerDialog, "Registration successful!");
+                registerDialog.dispose();
+            } else {
+                JOptionPane.showMessageDialog(registerDialog, "Registration failed! Username may already exist.");
+            }
+        });
+
+        cancelBtn.addActionListener(e -> registerDialog.dispose());
+
+        registerDialog.setVisible(true);
+    }
+
+    private boolean authenticateUser(String username, String password) {
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+             PreparedStatement stmt = conn.prepareStatement("SELECT id, is_admin FROM users WHERE username = ? AND password = ?")) {
+
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            ResultSet rs = stmt.executeQuery();
+
+            if (rs.next()) {
+                currentUserId = rs.getInt("id");
+                isAdmin = rs.getBoolean("is_admin");
+                return true;
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Database error: " + e.getMessage());
+        }
+        return false;
+    }
+
+    private boolean registerUser(String username, String password, String email) {
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+             PreparedStatement stmt = conn.prepareStatement("INSERT INTO users (username, password, email) VALUES (?, ?, ?)")) {
+
+            stmt.setString(1, username);
+            stmt.setString(2, password);
+            stmt.setString(3, email);
+            stmt.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            return false;
+        }
+    }
+
+    private void showProfileDialog() {
+        JOptionPane.showMessageDialog(this,
+                "Username: " + currentUser + "\n" +
+                        "User ID: " + currentUserId + "\n" +
+                        "Status: " + (isAdmin ? "Admin" : "Regular User"),
+                "Profile", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void showCartDialog() {
+        if (!isLoggedIn) {
+            JOptionPane.showMessageDialog(this, "Please login first!");
+            return;
+        }
+
+        if (cart.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Cart is empty!");
+            return;
+        }
+
+        JDialog cartDialog = new JDialog(this, "Shopping Cart", true);
+        cartDialog.setSize(400, 300);
+        cartDialog.setLayout(new BorderLayout());
+        cartDialog.setLocationRelativeTo(this);
+
+        DefaultListModel<String> listModel = new DefaultListModel<>();
+        double total = 0;
+
+        for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
+            FoodItem item = getFoodItemById(entry.getKey());
+            if (item != null) {
+                int quantity = entry.getValue();
+                double itemTotal = item.getPrice() * quantity;
+                total += itemTotal;
+                listModel.addElement(item.getName() + " x " + quantity + " = ₹" + itemTotal);
+            }
+        }
+
+        JList<String> cartList = new JList<>(listModel);
+        JScrollPane scrollPane = new JScrollPane(cartList);
+
+        JPanel bottomPanel = new JPanel(new BorderLayout());
+        JLabel totalLabel = new JLabel("Total: ₹" + total);
+        totalLabel.setFont(new Font("Arial", Font.BOLD, 16));
+
+        JPanel buttonPanel = new JPanel(new FlowLayout());
+        JButton checkoutBtn = new JButton("Checkout");
+        JButton clearBtn = new JButton("Clear Cart");
+        JButton closeBtn = new JButton("Close");
+
+        buttonPanel.add(checkoutBtn);
+        buttonPanel.add(clearBtn);
+        buttonPanel.add(closeBtn);
+
+        bottomPanel.add(totalLabel, BorderLayout.WEST);
+        bottomPanel.add(buttonPanel, BorderLayout.EAST);
+
+        cartDialog.add(scrollPane, BorderLayout.CENTER);
+        cartDialog.add(bottomPanel, BorderLayout.SOUTH);
+
+        checkoutBtn.addActionListener(e -> {
+            if (checkoutOrder()) {
+                cart.clear();
+                updateCartButton();
+                cartDialog.dispose();
+                JOptionPane.showMessageDialog(this, "Order placed successfully!");
+            }
+        });
+
+        clearBtn.addActionListener(e -> {
+            cart.clear();
+            updateCartButton();
+            cartDialog.dispose();
+            JOptionPane.showMessageDialog(this, "Cart cleared!");
+        });
+
+        closeBtn.addActionListener(e -> cartDialog.dispose());
+
+        cartDialog.setVisible(true);
+    }
+
+    private void addToCart(int itemId) {
+        if (!isLoggedIn) {
+            JOptionPane.showMessageDialog(this, "Please login first!");
+            return;
+        }
+
+        cart.put(itemId, cart.getOrDefault(itemId, 0) + 1);
+        updateCartButton();
+        JOptionPane.showMessageDialog(this, "Item added to cart!");
+    }
+
+    private void updateCartButton() {
+        int totalItems = cart.values().stream().mapToInt(Integer::intValue).sum();
+        cartButton.setText("Cart (" + totalItems + ")");
+    }
+
+    private FoodItem getFoodItemById(int id) {
+        return foodItems.stream().filter(item -> item.getId() == id).findFirst().orElse(null);
+    }
+
+    private boolean checkoutOrder() {
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD)) {
+            conn.setAutoCommit(false);
+
+            // Calculate total
+            double total = 0;
+            for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
+                FoodItem item = getFoodItemById(entry.getKey());
+                if (item != null) {
+                    total += item.getPrice() * entry.getValue();
+                }
+            }
+
+            // Insert order
+            PreparedStatement orderStmt = conn.prepareStatement(
+                    "INSERT INTO orders (user_id, total, prep_time) VALUES (?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS
+            );
+            orderStmt.setInt(1, currentUserId);
+            orderStmt.setDouble(2, total);
+            orderStmt.setInt(3, 20); // 20 minutes prep time
+            orderStmt.executeUpdate();
+
+            ResultSet rs = orderStmt.getGeneratedKeys();
+            int orderId = -1;
+            if (rs.next()) {
+                orderId = rs.getInt(1);
+            }
+
+            // Insert order items
+            PreparedStatement itemStmt = conn.prepareStatement(
+                    "INSERT INTO order_items (order_id, food_item_id, quantity, price) VALUES (?, ?, ?, ?)"
+            );
+
+            for (Map.Entry<Integer, Integer> entry : cart.entrySet()) {
+                FoodItem item = getFoodItemById(entry.getKey());
+                if (item != null) {
+                    itemStmt.setInt(1, orderId);
+                    itemStmt.setInt(2, item.getId());
+                    itemStmt.setInt(3, entry.getValue());
+                    itemStmt.setDouble(4, item.getPrice());
+                    itemStmt.executeUpdate();
+                }
+            }
+
+            conn.commit();
+            return true;
+
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Checkout error: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private void loadUserOrders() {
+        if (!isLoggedIn) return;
+
+        orders.clear();
+        try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+             PreparedStatement stmt = conn.prepareStatement(
+                     "SELECT * FROM orders WHERE user_id = ? ORDER BY order_date DESC")) {
+
+            stmt.setInt(1, currentUserId);
+            ResultSet rs = stmt.executeQuery();
+
+            while (rs.next()) {
+                Order order = new Order(
+                        rs.getInt("id"),
+                        rs.getInt("user_id"),
+                        rs.getDouble("total"),
+                        rs.getString("order_date"),
+                        rs.getInt("prep_time"),
+                        rs.getString("status")
+                );
+                orders.add(order);
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, "Error loading orders: " + e.getMessage());
+        }
+    }
+
+    public static void main(String[] args) {
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception e) { e.printStackTrace(); }
+        SwingUtilities.invokeLater(() -> new SRMCanteenSystem());
+    }
+
+    class FoodItem {
+        private int id;
+        private String name;
+        private double price;
+        private String category;
+        private String imageUrl;
+
+        public FoodItem(int id, String name, double price, String category, String imageUrl) {
+            this.id = id; this.name = name; this.price = price;
+            this.category = category; this.imageUrl = imageUrl;
+        }
+        public int getId() { return id; }
+        public String getName() { return name; }
+        public double getPrice() { return price; }
+        public String getCategory() { return category; }
+        public String getImageUrl() { return imageUrl; }
+    }
+
+    class Order {
+        private int id, userId, prepTime;
+        private double total;
+        private String date, status;
+        public Order(int id, int userId, double total, String date, int prepTime, String status) {
+            this.id=id; this.userId=userId; this.total=total;
+            this.date=date; this.prepTime=prepTime; this.status=status;
+        }
+        public int getId() { return id; }
+        public int getUserId() { return userId; }
+        public double getTotal() { return total; }
+        public String getDate() { return date; }
+        public int getPrepTime() { return prepTime; }
+        public String getStatus() { return status; }
+    }
+}
